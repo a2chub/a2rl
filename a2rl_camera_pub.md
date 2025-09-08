@@ -56,18 +56,20 @@ echo $ROS_DISTRO  # humble と表示されるはず
 
 #### 4.1 基本実行（デフォルト設定）
 ```bash
-python3 ~/repo/isaac_ros_ws/install/imx219_mono_publisher/lib/imx219_mono_publisher/camera_node.py
+# a2rl ディレクトリで実行
+python3 camera_node.py
 ```
 
 #### 4.2 パラメータ指定実行（推奨）
 ```bash
-python3 ~/repo/isaac_ros_ws/install/imx219_mono_publisher/lib/imx219_mono_publisher/camera_node.py --ros-args -p topic:=/camera/image_raw
+python3 camera_node.py --ros-args -p topic:=/camera/another_topic -p frame_id:=custom_frame
 ```
 
 **重要なパラメータ**:
-- `topic`: トピック名（デフォルト: `camera/image_raw`）
+- `topic`: トピック名（デフォルト: `/camera/image_raw`）
+- `frame_id`: TFフレームID（デフォルト: `imx219_mono`）
 - `sensor_id`: カメラセンサーID（デフォルト: 0）
-- `fps`: フレームレート（デフォルト: 30、最大60）
+- `fps`: フレームレート（デフォルト: 60、最大60）
 
 ### 5. 動作確認
 
@@ -111,20 +113,26 @@ average rate: 59.999
 
 ### 6. ログ出力の確認
 
-正常に動作している場合、以下のようなログが表示されます：
+正常に動作している場合、起動時に以下のようなログが表示されます：
 
 ```
-[INFO] [timestamp] [imx219_mono_publisher]: GI経由でフレーム取得成功: (720, 1280)
-[INFO] [timestamp] [imx219_mono_publisher]: トピック配信成功: builtin_interfaces.msg.Time(sec=..., nanosec=...)
+[INFO] [timestamp] [imx219_mono_publisher]: GIベースのGStreamerでカメラ開始
 ```
 
-**解像度についての注意**:
-- ログに `(720, 1280)` と表示されるが、これは **高さ×幅** の順番
-- 実際の解像度は **1280×720** で正しい
+**ログレベルについての注意**:
+- パフォーマンス向上のため、フレームごとの詳細なログ（フレーム取得成功、トピック配信成功など）は`DEBUG`レベルに変更されました。
+- 詳細ログを確認したい場合は、`248行`のトラブルシューティングを参照してログレベルを変更してください。
 
 ## よくある問題と解決方法
 
-### 1. カメラが認識されない
+### 1. RVIZ2で映像が表示されない
+**症状**: `ros2 topic hz`ではデータが来ているが、RVIZ2で映像が黒いまま・表示されない。
+
+**原因**: QoS (Quality of Service)設定の不一致。カメラノードは低遅延な **`Best Effort`** で配信していますが、RVIZ2のデフォルト設定が **`Reliable`** になっているためです。
+
+**解決方法**: RVIZ2側でImage Displayの設定を開き、`Reliability Policy` を `Reliable` から **`Best Effort`** に変更してください。
+
+### 2. カメラが認識されない
 **症状**: `OpenCV経由のパイプラインを開けませんでした` エラー
 
 **原因**: 
@@ -145,7 +153,7 @@ systemctl is-active nvargus-daemon
 pkill -f camera
 ```
 
-### 2. トピックが表示されない
+### 3. トピックが表示されない
 **症状**: `ros2 topic list` でカメラトピックが表示されない
 
 **原因**:
@@ -162,20 +170,20 @@ source /opt/ros/humble/setup.bash
 source ~/repo/isaac_ros_ws/install/setup.bash
 ```
 
-### 3. フレームレートが低い
+### 4. フレームレートが低い
 **症状**: 60fpsではなく30fps程度で動作
 
 **原因**:
-- デフォルトのfpsパラメータが30に設定されている
+- fpsパラメータが60以外に設定されている
 - システムリソース不足
 
 **解決方法**:
 ```bash
 # 60fpsで実行
-python3 ~/repo/isaac_ros_ws/install/imx219_mono_publisher/lib/imx219_mono_publisher/camera_node.py --ros-args -p fps:=60
+python3 camera_node.py --ros-args -p fps:=60
 ```
 
-### 4. 解像度の混乱
+### 5. 解像度の混乱
 **症状**: ログに `(720, 1280)` と表示されて混乱
 
 **説明**:
@@ -215,7 +223,7 @@ source /opt/ros/humble/setup.bash
 source ~/repo/isaac_ros_ws/install/setup.bash
 
 # 2. カメラノード実行（バックグラウンド）
-python3 ~/repo/isaac_ros_ws/install/imx219_mono_publisher/lib/imx219_mono_publisher/camera_node.py --ros-args -p topic:=/camera/image_raw &
+python3 camera_node.py &
 
 # 3. 動作確認
 sleep 3
@@ -276,10 +284,11 @@ free -h
 
 このガイドに従うことで、A2RLプロジェクトのStep 1「カメラからの入力をROS2トピックとして配信する」を正常に実装できます。重要なポイントは：
 
-1. 正しいワークスペースを使用する
-2. 環境設定を確実に行う
-3. 解像度の表示順序を理解する
-4. エラーメッセージを正しく解釈する
-5. トピック名を標準的な `/camera/image_raw` に設定する
+1. **RVIZ2ではQoSを`Best Effort`に設定する**
+2. 実行ファイルは`camera_node.py`である
+3. 環境設定を確実に行う
+4. 解像度の表示順序を理解する
+5. エラーメッセージを正しく解釈する
+6. トピック名を標準的な `/camera/image_raw` に設定する
 
 これで、次のステップであるMAVROSを使ったIMU情報の配信に進む準備が整いました。
