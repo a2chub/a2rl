@@ -67,9 +67,9 @@ class Imx219MonoPublisher(Node):
             depth=1
         )
         self.publisher = self.create_publisher(Image, topic, qos_profile)
-        # CameraInfoは可観測性重視でReliableにする（rviz/echo/hzが受け取りやすい）
+        # CameraInfo も vSLAM に合わせて BEST_EFFORT に統一
         cinfo_qos = QoSProfile(
-            reliability=QoSReliabilityPolicy.RELIABLE,
+            reliability=QoSReliabilityPolicy.BEST_EFFORT,
             history=QoSHistoryPolicy.KEEP_LAST,
             depth=5
         )
