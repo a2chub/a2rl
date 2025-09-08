@@ -6,7 +6,8 @@ IMX219 モノクロカメラ ROS2ノード
 
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CameraInfo
+from camera_info_manager import CameraInfoManager
 from cv_bridge import CvBridge
 import cv2
 import numpy as np
@@ -23,6 +24,8 @@ class IMX219CameraNode(Node):
         self.declare_parameter('height', 720)
         self.declare_parameter('framerate', 60)
         self.declare_parameter('sensor_mode', 4)
+        self.declare_parameter('camera_name', 'left')
+        self.declare_parameter('camera_info_url', '')  # e.g. file:///home/nonsaya/a2rl/imx219_1280x720.yaml
         
         # パラメータ取得
         self.camera_id = self.get_parameter('camera_id').value
@@ -31,8 +34,24 @@ class IMX219CameraNode(Node):
         self.framerate = self.get_parameter('framerate').value
         self.sensor_mode = self.get_parameter('sensor_mode').value
         
+        # 追加パラメータ取得
+        self.camera_name = self.get_parameter('camera_name').value
+        self.camera_info_url = self.get_parameter('camera_info_url').value
+
+        # CameraInfoManager 準備
+        self.cinfo_manager = CameraInfoManager(cname=self.camera_name, url=self.camera_info_url)
+        if self.camera_info_url:
+            if self.cinfo_manager.validateURL(self.camera_info_url):
+                if not self.cinfo_manager.loadCameraInfo():
+                    self.get_logger().warn(f"CameraInfoの読み込みに失敗: {self.camera_info_url}")
+                else:
+                    self.get_logger().info(f"CameraInfoを読み込みました: {self.camera_info_url}")
+            else:
+                self.get_logger().warn(f"無効なcamera_info_url: {self.camera_info_url}")
+
         # パブリッシャー
         self.image_pub = self.create_publisher(Image, '/camera/image_raw', 10)
+        self.camerainfo_pub = self.create_publisher(CameraInfo, '/camera/camera_info', 10)
         
         # CV Bridge
         self.bridge = CvBridge()
@@ -117,6 +136,16 @@ class IMX219CameraNode(Node):
                 
                 # パブリッシュ
                 self.image_pub.publish(image_msg)
+
+                # CameraInfo を作成・パブリッシュ
+                camera_info: CameraInfo = self.cinfo_manager.getCameraInfo()
+                # 幅高さ未設定のYAML対策として、取得フレームのサイズで補完
+                if camera_info.width == 0 or camera_info.height == 0:
+                    camera_info.width = int(self.width)
+                    camera_info.height = int(self.height)
+                camera_info.header.stamp = image_msg.header.stamp
+                camera_info.header.frame_id = image_msg.header.frame_id
+                self.camerainfo_pub.publish(camera_info)
                 
             except Exception as e:
                 self.get_logger().error(f"メッセージ変換エラー: {e}")
