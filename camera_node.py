@@ -1,7 +1,8 @@
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CameraInfo
+from camera_info_manager import CameraInfoManager
 from std_msgs.msg import Header
 import cv2
 import numpy as np
@@ -40,6 +41,8 @@ class Imx219MonoPublisher(Node):
         self.declare_parameter('fps', 60)
         self.declare_parameter('topic', '/camera/image_raw')
         self.declare_parameter('frame_id', 'imx219_mono')
+        self.declare_parameter('camera_name', 'left')
+        self.declare_parameter('camera_info_url', '')  # e.g. file:///home/nonsaya/a2rl/imx219_1280x720.yaml
 
         sensor_id = int(self.get_parameter('sensor_id').value)
         width = int(self.get_parameter('width').value)
@@ -47,6 +50,8 @@ class Imx219MonoPublisher(Node):
         fps = int(self.get_parameter('fps').value)
         topic = str(self.get_parameter('topic').value)
         self._frame_id = str(self.get_parameter('frame_id').value)
+        camera_name = str(self.get_parameter('camera_name').value)
+        camera_info_url = str(self.get_parameter('camera_info_url').value)
 
         if width != 1280 or height != 720:
             self.get_logger().warn('A2RL要件により 1280x720 に固定します。指定値は無視します。')
@@ -62,6 +67,28 @@ class Imx219MonoPublisher(Node):
             depth=1
         )
         self.publisher = self.create_publisher(Image, topic, qos_profile)
+        # CameraInfoは可観測性重視でReliableにする（rviz/echo/hzが受け取りやすい）
+        cinfo_qos = QoSProfile(
+            reliability=QoSReliabilityPolicy.RELIABLE,
+            history=QoSHistoryPolicy.KEEP_LAST,
+            depth=5
+        )
+        self.camerainfo_pub = self.create_publisher(CameraInfo, '/camera/camera_info', cinfo_qos)
+
+        # CameraInfoManager 準備
+        try:
+            self.cinfo_manager = CameraInfoManager(self, camera_name, camera_info_url)
+            if camera_info_url:
+                self.get_logger().info(f"CameraInfo URL: {camera_info_url}")
+                # 明示URLがある場合は即ロード
+                if not self.cinfo_manager.loadCameraInfo():
+                    self.get_logger().warn("CameraInfoの読み込みに失敗しました（URL指定）。デフォルト位置を試みます。")
+            # URLが空、または上記で読み込めなかった場合でも一度ロード試行
+            if self.cinfo_manager.getCameraInfo().width == 0:
+                _ = self.cinfo_manager.loadCameraInfo()
+        except Exception as e:
+            self.get_logger().warn(f"CameraInfoManager初期化に失敗: {e}")
+            self.cinfo_manager = None
 
         self._width = width
         self._height = height
@@ -152,6 +179,15 @@ class Imx219MonoPublisher(Node):
             msg.header.frame_id = self._frame_id
             self.publisher.publish(msg)
             self.get_logger().debug(f'トピック配信成功: {msg.header.stamp}')
+
+            # CameraInfo を同期配信
+            if getattr(self, 'cinfo_manager', None) is not None:
+                cinfo: CameraInfo = self.cinfo_manager.getCameraInfo()
+                if cinfo.width == 0 or cinfo.height == 0:
+                    cinfo.width = int(self._width)
+                    cinfo.height = int(self._height)
+                cinfo.header = msg.header
+                self.camerainfo_pub.publish(cinfo)
 
         except Exception as e:
             self.get_logger().error(f'フレーム処理中にエラー: {e}')
