@@ -1,0 +1,7 @@
+*.JPG
+*.jpg
+*.png
+*.PNG
+
+# Ignore calibration images
+calibration_images/
