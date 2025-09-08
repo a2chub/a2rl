@@ -1,0 +1,36 @@
+{
+    "files.associations": {
+        "到達目標.md": "markdown"
+    },
+    "workbench.startupEditor": "readme",
+    "workbench.editorAssociations": {
+        "到達目標.md": "default"
+    },
+    "markdown.preview.openMarkdownLinks": "inEditor",
+    "editor.suggest.showWords": false,
+    "editor.wordBasedSuggestions": "off",
+    "files.exclude": {
+        "**/node_modules": true,
+        "**/build": true,
+        "**/install": true,
+        "**/log": true
+    },
+    "search.exclude": {
+        "**/node_modules": true,
+        "**/build": true,
+        "**/install": true,
+        "**/log": true,
+        "**/a2rl_backups": true
+    },
+    "terminal.integrated.cwd": "/home/nonsaya/a2rl",
+    "python.defaultInterpreterPath": "/usr/bin/python3",
+    "python.terminal.activateEnvironment": false,
+    "ros.distro": "humble",
+    "ros.workspace": "/home/nonsaya/a2rl/isaac_ros_ws"
+}
+
+
+
+
+
+

@@ -1,0 +1,161 @@
+version: '3.8'
+
+services:
+  # 基本環境
+  a2rl-base:
+    build:
+      context: .
+      target: base
+    image: a2rl:base
+    container_name: a2rl-base
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    devices:
+      - /dev/video0:/dev/video0
+    network_mode: host
+    privileged: true
+    command: bash
+
+  # カメラシステム
+  a2rl-camera:
+    build:
+      context: .
+      target: step1_camera
+    image: a2rl:camera
+    container_name: a2rl-camera
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - DISPLAY=${DISPLAY}
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./camera_packages:/workspace/isaac_ros_ws/src
+    devices:
+      - /dev/video0:/dev/video0
+    network_mode: host
+    privileged: true
+    command: bash
+
+  # IMUシステム
+  a2rl-imu:
+    build:
+      context: .
+      target: step2_imu
+    image: a2rl:imu
+    container_name: a2rl-imu
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - DISPLAY=${DISPLAY}
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./imu_packages:/workspace/isaac_ros_ws/src
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    network_mode: host
+    privileged: true
+    command: bash
+
+  # SLAMシステム
+  a2rl-slam:
+    build:
+      context: .
+      target: step3_slam
+    image: a2rl:slam
+    container_name: a2rl-slam
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - DISPLAY=${DISPLAY}
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./slam_packages:/workspace/isaac_ros_ws/src
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    network_mode: host
+    privileged: true
+    command: bash
+
+  # 制御システム
+  a2rl-control:
+    build:
+      context: .
+      target: step4_control
+    image: a2rl:control
+    container_name: a2rl-control
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - DISPLAY=${DISPLAY}
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./control_packages:/workspace/isaac_ros_ws/src
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/ttyUSB0:/dev/ttyUSB0
+      - /dev/input:/dev/input
+    network_mode: host
+    privileged: true
+    command: bash
+
+  # 経路飛行システム
+  a2rl-pathfinding:
+    build:
+      context: .
+      target: step5_pathfinding
+    image: a2rl:pathfinding
+    container_name: a2rl-pathfinding
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - DISPLAY=${DISPLAY}
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./pathfinding_packages:/workspace/isaac_ros_ws/src
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/ttyUSB0:/dev/ttyUSB0
+      - /dev/input:/dev/input
+    network_mode: host
+    privileged: true
+    command: bash
+
+  # 最終システム
+  a2rl-final:
+    build:
+      context: .
+      target: final
+    image: a2rl:final
+    container_name: a2rl-final
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - DISPLAY=${DISPLAY}
+    volumes:
+      - /dev:/dev
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./packages:/workspace/isaac_ros_ws/src
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/ttyUSB0:/dev/ttyUSB0
+      - /dev/input:/dev/input
+    network_mode: host
+    privileged: true
+    command: bash
+
+
+
+
+
+
