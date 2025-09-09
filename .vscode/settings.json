@@ -22,11 +22,11 @@
         "**/log": true,
         "**/a2rl_backups": true
     },
-    "terminal.integrated.cwd": "/home/nonsaya/a2rl",
+    "terminal.integrated.cwd": "/home/nonsaya-j/repo/a2rl",
     "python.defaultInterpreterPath": "/usr/bin/python3",
     "python.terminal.activateEnvironment": false,
     "ros.distro": "humble",
-    "ros.workspace": "/home/nonsaya/a2rl/isaac_ros_ws"
+    "ros.workspace": "/home/nonsaya-j/repo/a2rl/isaac_ros_ws"
 }
 
 
