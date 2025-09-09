@@ -5,3 +5,22 @@
 
 # Ignore calibration images
 calibration_images/
+
+a2rl_export/
+
+# ROS build files
+build/
+install/
+log/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE files
+.vscode/
+.idea/
+
+
+
+

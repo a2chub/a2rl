@@ -2,10 +2,11 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy, QoSHistoryPolicy
 from sensor_msgs.msg import Image, CameraInfo
-from camera_info_manager import CameraInfoManager
+# from camera_info_manager import CameraInfoManager # <- 使わないのでコメントアウト
 from std_msgs.msg import Header
 import cv2
 import numpy as np
+import yaml  # <- 追加
 from cv_bridge import CvBridge
 from typing import Optional
 
@@ -25,8 +26,9 @@ def build_gst_pipeline(sensor_id: int, width: int, height: int, fps: int) -> str
         f"nvarguscamerasrc sensor-id={sensor_id} sensor-mode=4 ! "
         f"video/x-raw(memory:NVMM),width={width},height={height},framerate={fps}/1,format=NV12 ! "
         "queue max-size-buffers=1 max-size-time=0 ! "
-        "nvvidconv ! video/x-raw,format=GRAY8 ! "
+        "nvvidconv ! video/x-raw(memory:NVMM),format=GRAY8 ! "
         "queue max-size-buffers=1 max-size-time=0 ! "
+        "nvvidconv ! video/x-raw,format=GRAY8 ! "
         "appsink name=appsink emit-signals=false drop=true max-buffers=1 sync=false"
     )
     return pipeline
@@ -75,22 +77,27 @@ class Imx219MonoPublisher(Node):
         )
         self.camerainfo_pub = self.create_publisher(CameraInfo, '/camera/camera_info', cinfo_qos)
 
-        # CameraInfoManager 準備
-        try:
-            self.cinfo_manager = CameraInfoManager(self, camera_name, camera_info_url)
-            if camera_info_url:
-                self.get_logger().info(f"CameraInfo URL: {camera_info_url}")
-                # 明示URLがある場合は即ロード
-                if not self.cinfo_manager.loadCameraInfo():
-                    self.get_logger().warn("CameraInfoの読み込みに失敗しました（URL指定）。デフォルト位置を試みます。")
-                else:
-                    self.get_logger().info("CameraInfoの読み込みに成功しました（URL指定）。")
-            # URLが空、または上記で読み込めなかった場合でも一度ロード試行
-            if self.cinfo_manager.getCameraInfo().width == 0:
-                _ = self.cinfo_manager.loadCameraInfo()
-        except Exception as e:
-            self.get_logger().warn(f"CameraInfoManager初期化に失敗: {e}")
-            self.cinfo_manager = None
+        # CameraInfo 手動読み込み
+        self.cinfo_msg: Optional[CameraInfo] = None
+        if camera_info_url.startswith('file://'):
+            yaml_path = camera_info_url[7:]
+            self.get_logger().info(f"Manually loading CameraInfo from: {yaml_path}")
+            try:
+                with open(yaml_path, 'r') as f:
+                    calib = yaml.safe_load(f)
+                    self.cinfo_msg = CameraInfo()
+                    self.cinfo_msg.width = calib['image_width']
+                    self.cinfo_msg.height = calib['image_height']
+                    self.cinfo_msg.k = calib['camera_matrix']['data']
+                    self.cinfo_msg.d = calib['distortion_coefficients']['data']
+                    self.cinfo_msg.r = calib['rectification_matrix']['data']
+                    self.cinfo_msg.p = calib['projection_matrix']['data']
+                    self.cinfo_msg.distortion_model = calib['distortion_model']
+                    self.get_logger().info("CameraInfoの手動読み込みに成功しました。")
+            except Exception as e:
+                self.get_logger().error(f"CameraInfoの手動読み込みに失敗: {e}")
+        else:
+            self.get_logger().warn("camera_info_urlが指定されていないか、形式が不正です。")
 
         self._width = width
         self._height = height
@@ -104,12 +111,15 @@ class Imx219MonoPublisher(Node):
     def _initialize_camera(self, pipeline: str) -> None:
         self.get_logger().info(f"GStreamer pipeline: {pipeline}")
 
-        self.cap: Optional[cv2.VideoCapture] = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
+        # self.cap: Optional[cv2.VideoCapture] = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
+        self.cap = None  # ★ OpenCV を強制的にスキップ
         self.appsink = None
         self.gst_pipeline = None
 
-        if not self.cap or not self.cap.isOpened():
-            self.get_logger().warn('OpenCV経由のパイプラインを開けませんでした。GIベースにフォールバックします。')
+        # if not self.cap or not self.cap.isOpened():
+        if True:  # ★ 常にGIベースにフォールバック
+            self.get_logger().info('GIベースのGStreamerを直接使用します。')
+            # self.get_logger().warn('OpenCV経由のパイプラインを開けませんでした。GIベースにフォールバックします。')
             if not _GST_AVAILABLE:
                 self.get_logger().error('GStreamer GI (python3-gst-1.0) が未導入のためフォールバック不可。')
                 raise RuntimeError('Failed to open camera')
@@ -183,13 +193,9 @@ class Imx219MonoPublisher(Node):
             self.get_logger().debug(f'トピック配信成功: {msg.header.stamp}')
 
             # CameraInfo を同期配信
-            if getattr(self, 'cinfo_manager', None) is not None:
-                cinfo: CameraInfo = self.cinfo_manager.getCameraInfo()
-                if cinfo.width == 0 or cinfo.height == 0:
-                    cinfo.width = int(self._width)
-                    cinfo.height = int(self._height)
+            if self.cinfo_msg is not None:
+                cinfo = self.cinfo_msg
                 cinfo.header = msg.header
-                self.get_logger().info(f'Publishing CameraInfo (K[0]={cinfo.k[0]:.2f})', throttle_duration_sec=1)
                 self.camerainfo_pub.publish(cinfo)
 
         except Exception as e:
