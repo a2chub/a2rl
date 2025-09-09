@@ -65,6 +65,13 @@ python3 camera_node.py
 python3 camera_node.py --ros-args -p topic:=/camera/another_topic -p frame_id:=custom_frame
 ```
 
+#### 4.3 キャリブレーションYAMLを指定して実行（CameraInfo配信）
+```bash
+python3 camera_node.py --ros-args \
+  -p camera_name:=left \
+  -p camera_info_url:=file:///home/nonsaya/a2rl/imx219_1280x720.yaml
+```
+
 **重要なパラメータ**:
 - `topic`: トピック名（デフォルト: `/camera/image_raw`）
 - `frame_id`: TFフレームID（デフォルト: `imx219_mono`）
@@ -91,6 +98,7 @@ ros2 topic list
 #### 5.2 トピック情報の確認
 ```bash
 ros2 topic info /camera/image_raw
+ros2 topic info /camera/camera_info
 ```
 
 **期待される出力**:
@@ -103,6 +111,7 @@ Subscription count: 0
 #### 5.3 フレームレートの確認
 ```bash
 ros2 topic hz /camera/image_raw
+ros2 topic hz /camera/camera_info
 ```
 
 **期待される出力**:
@@ -131,6 +140,18 @@ average rate: 59.999
 **原因**: QoS (Quality of Service)設定の不一致。カメラノードは低遅延な **`Best Effort`** で配信していますが、RVIZ2のデフォルト設定が **`Reliable`** になっているためです。
 
 **解決方法**: RVIZ2側でImage Displayの設定を開き、`Reliability Policy` を `Reliable` から **`Best Effort`** に変更してください。
+
+### 1.1 CameraInfoが表示されない / echoできない
+**ポイント**:
+- 画像 `/camera/image_raw` は Best Effort 配信
+- カメラ情報 `/camera/camera_info` は Reliable 配信
+
+**確認**:
+```bash
+ros2 topic echo --once /camera/camera_info
+ros2 topic hz /camera/camera_info
+```
+（Best Effort/ReliableのQoS不一致時は受信できません。echo/hz側の`--qos-reliability`を調整してください）
 
 ### 2. カメラが認識されない
 **症状**: `OpenCV経由のパイプラインを開けませんでした` エラー
@@ -230,6 +251,7 @@ sleep 3
 ros2 topic list
 ros2 topic info /camera/image_raw
 ros2 topic hz /camera/image_raw
+ros2 topic echo --once /camera/camera_info
 
 # 4. 停止
 pkill -f camera_node
@@ -243,6 +265,19 @@ Step 1が完了したら、以下のステップに進みます：
 2. **Step 3**: PyCuVSLAMのインストールとROS2ノード化
 3. **Step 4**: SLAMデータをArduPilotに送信
 
+### PyCuVSLAM (Isaac ROS cuVSLAM) との連携
+
+PyCuVSLAM/cuVSLAMノードは、特定のトピック名で画像とカメラ情報を待ち受けます。
+`camera_node.py` から配信されるトピックをリマップして接続します。
+
+```bash
+# camera_node.py をリマップして起動する例
+python3 camera_node.py --ros-args \
+  -p camera_info_url:='file:///home/nonsaya/a2rl/imx219_1280x720.yaml' \
+  --remap /camera/image_raw:=/visual_slam/image_0 \
+  --remap /camera/camera_info:=/visual_slam/camera_info_0
+```
+
 ## 注意事項
 
 1. **Docker環境**: カメラはDocker内では動作しないため、ホスト上で実行
@@ -251,44 +286,26 @@ Step 1が完了したら、以下のステップに進みます：
 4. **Jetson環境**: CSIカメラはArgus経由でアクセス
 5. **GStreamer依存**: python3-gst-1.0パッケージが必要
 
-## トラブルシューティング
+## 付録: キャリブレーションYAML（ROS形式）の用意
+- `a2rl_calibration.md` の対話式キャリブレーション出力（JSON/XML; OpenCV形式）は、そのままではROSで読み込めません。ROS2の `camera_info_manager` が読むYAML（下記形式）に変換してください。
 
-### ログレベル変更
-デバッグ情報を表示したい場合：
-```bash
-# ログレベルをDEBUGに変更
-export RCUTILS_LOGGING_SEVERITY_THRESHOLD=DEBUG
+**重要**: `rows`, `cols` を含まない、フラットな `data` 配列形式を使用してください。
+
+YAMLの例（値は実測で置換）
+```yaml
+image_width: 1280
+image_height: 720
+camera_name: left
+camera_matrix:
+  data: [fx, 0.0, cx, 0.0, fy, cy, 0.0, 0.0, 1.0]
+distortion_model: plumb_bob
+distortion_coefficients:
+  data: [k1, k2, p1, p2, k3]
+rectification_matrix:
+  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix:
+  data: [fx, 0.0, cx, 0.0, 0.0, fy, cy, 0.0, 0.0, 0.0, 1.0, 0.0]
 ```
 
-### カメラリセット
-カメラが応答しない場合：
-```bash
-# カメラプロセスを強制終了
-sudo pkill -f nvargus
-sudo pkill -f camera
-
-# 少し待ってから再実行
-sleep 2
+起動時の指定例:
 ```
-
-### メモリ使用量確認
-```bash
-# GPU使用量確認
-nvidia-smi
-
-# メモリ使用量確認
-free -h
-```
-
-## まとめ
-
-このガイドに従うことで、A2RLプロジェクトのStep 1「カメラからの入力をROS2トピックとして配信する」を正常に実装できます。重要なポイントは：
-
-1. **RVIZ2ではQoSを`Best Effort`に設定する**
-2. 実行ファイルは`camera_node.py`である
-3. 環境設定を確実に行う
-4. 解像度の表示順序を理解する
-5. エラーメッセージを正しく解釈する
-6. トピック名を標準的な `/camera/image_raw` に設定する
-
-これで、次のステップであるMAVROSを使ったIMU情報の配信に進む準備が整いました。
