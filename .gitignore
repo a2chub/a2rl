@@ -6,20 +6,23 @@
 # Ignore calibration images
 calibration_images/
 
-a2rl_export/
-
-# ROS build files
-build/
-install/
-log/
-
-# Python cache
-__pycache__/
-*.pyc
-
 # IDE files
 .vscode/
 .idea/
+# Workspace and local artifacts
+camera_ws/
+.cursor/
+.env
+.venv/
+venv/
+*.egg-info/
+*.ipynb_checkpoints/
+.dist/
+
+# OS/editor junk
+.DS_Store
+*~
+*.swp
 
 
 
