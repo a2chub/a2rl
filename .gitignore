@@ -24,6 +24,10 @@ venv/
 *~
 *.swp
 
+# Nested repositories (avoid accidental inclusion)
+PyCuVSLAM/
+src/isaac_ros_common/
+
 
 
 
