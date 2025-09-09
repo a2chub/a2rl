@@ -67,9 +67,9 @@ class Imx219MonoPublisher(Node):
             depth=1
         )
         self.publisher = self.create_publisher(Image, topic, qos_profile)
-        # CameraInfo も vSLAM に合わせて BEST_EFFORT に統一
+        # CameraInfoは可観測性重視でReliableにする（rviz/echo/hzが受け取りやすい）
         cinfo_qos = QoSProfile(
-            reliability=QoSReliabilityPolicy.BEST_EFFORT,
+            reliability=QoSReliabilityPolicy.RELIABLE,
             history=QoSHistoryPolicy.KEEP_LAST,
             depth=5
         )
@@ -83,6 +83,8 @@ class Imx219MonoPublisher(Node):
                 # 明示URLがある場合は即ロード
                 if not self.cinfo_manager.loadCameraInfo():
                     self.get_logger().warn("CameraInfoの読み込みに失敗しました（URL指定）。デフォルト位置を試みます。")
+                else:
+                    self.get_logger().info("CameraInfoの読み込みに成功しました（URL指定）。")
             # URLが空、または上記で読み込めなかった場合でも一度ロード試行
             if self.cinfo_manager.getCameraInfo().width == 0:
                 _ = self.cinfo_manager.loadCameraInfo()
@@ -187,6 +189,7 @@ class Imx219MonoPublisher(Node):
                     cinfo.width = int(self._width)
                     cinfo.height = int(self._height)
                 cinfo.header = msg.header
+                self.get_logger().info(f'Publishing CameraInfo (K[0]={cinfo.k[0]:.2f})', throttle_duration_sec=1)
                 self.camerainfo_pub.publish(cinfo)
 
         except Exception as e:
