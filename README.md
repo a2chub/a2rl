@@ -1,6 +1,6 @@
-# A2RL (Jetson Orin NX / IMX219 / ROS 2 Humble)
+# A2RL（Jetson Orin NX / IMX219 / ROS 2 Humble）
 
-A2RL は Jetson Orin NX 上で IMX219 モノクロ CSI カメラを 1280x720@60fps で配信し、ロボティクス処理に接続するための最小構成リポジトリです。
+Jetson Orin NX で IMX219 モノクロ CSI カメラを 1280x720@60fps で配信する最小構成です。配信トピックは `/camera/image_raw`（mono8）と `/camera/camera_info`。
 
 ## 特徴
 - IMX219 (mono8) を 1280x720@60fps で安定配信
@@ -8,7 +8,7 @@ A2RL は Jetson Orin NX 上で IMX219 モノクロ CSI カメラを 1280x720@60f
 - JetPack 6.x 向け：CSIは Argus 経由（/dev/video* 直叩きは非推奨）
 - 起動が簡単：`ros2 launch` で即配信
 
-## クイックスタート
+## クイックスタート（3分）
 ### 1) 依存
 - JetPack 6.2.x（L4T r36.4）
 - ROS 2 Humble
@@ -17,8 +17,8 @@ A2RL は Jetson Orin NX 上で IMX219 モノクロ CSI カメラを 1280x720@60f
 git clone git@github.com:nonsaya/a2rl.git
 cd a2rl
 
-### 3) キャリブレーションYAMLの配置
-- imx219_1280x720.yaml を本リポジトリ直下に置く
+### 3) キャリブレーションYAML
+- `imx219_1280x720.yaml` を本リポジトリ直下に置く
 
 ### 4) 起動
 source /opt/ros/humble/setup.bash
@@ -29,6 +29,15 @@ ros2 launch launch/a2rl_camera.launch.py \
 ### 5) 確認
 ros2 topic hz /camera/image_raw
 ros2 topic echo --once /camera/camera_info
+
+## 到達目標とロードマップ
+- 方針と詳細: `到達目標.md` を参照
+- Step1（完了）: カメラ配信 1280x720@60fps
+- Step2: MAVROS（IMU）
+- Step3: PyCuVSLAM（SLAMノード化）
+- Step4: SLAM→FC 連携（ホバリング）
+- Step5: ジョイスティック
+- Step6: 経路飛行
 
 ## ディレクトリ
 - camera_node.py : カメラ配信ノード（mono8 / 60fps）
