@@ -29,5 +29,23 @@ PyCuVSLAM/
 src/isaac_ros_common/
 
 
+# Python cache/artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.cache/
+
+# ROS 2 / colcon build artifacts
+build/
+install/
+log/
+
+# Local export/output directories
+a2rl_export/
+
+
 
 
