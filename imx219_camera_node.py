@@ -23,8 +23,6 @@ class IMX219CameraNode(Node):
         self.declare_parameter('height', 720)
         self.declare_parameter('framerate', 60)
         self.declare_parameter('sensor_mode', 4)
-        self.declare_parameter('camera_name', 'left')
-        self.declare_parameter('camera_info_url', '')  # e.g. file:///home/nonsaya/a2rl/imx219_1280x720.yaml
         
         # パラメータ取得
         self.camera_id = self.get_parameter('camera_id').value
