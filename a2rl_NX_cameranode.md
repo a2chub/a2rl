@@ -32,6 +32,22 @@ python3 camera_node.py --ros-args \
   -p camera_info_url:=file:///home/nonsaya-j/repo/a2rl/imx219_1280x720.yaml \
   -p sensor_id:=0 -p fps:=60
 
+## 停止方法（1コマンド）
+グレースフル停止（SIGINT → 2秒待機 → 残存時 SIGTERM）
+
+```bash
+pkill -u "$USER" -INT -f '(ros2 launch.*a2rl_camera\.launch\.py|camera_node\.py)'; \
+sleep 2; \
+pgrep -u "$USER" -f '(ros2 launch.*a2rl_camera\.launch\.py|camera_node\.py)' && \
+pkill -u "$USER" -TERM -f '(ros2 launch.*a2rl_camera\.launch\.py|camera_node\.py)'
+```
+
+確認（残っていないか）:
+
+```bash
+pgrep -af '(ros2 launch.*a2rl_camera\.launch\.py|camera_node\.py)'
+```
+
 ## 動作確認
 ros2 topic hz /camera/image_raw
 ros2 topic echo --once /camera/camera_info
